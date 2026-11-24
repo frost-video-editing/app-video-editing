@@ -374,7 +374,7 @@ button:disabled {
     #050b12;
   border: 1px solid var(--line);
   border-radius: 20px;
-  overflow: hidden;
+  overflow: visible;
   display: grid;
   place-items: center;
 }
@@ -444,7 +444,6 @@ button:disabled {
 }
 
 .preview-crop-overlay--interactive {
-  /* allow pointer events only when interacting (dragging) */
   pointer-events: auto;
 }
 
@@ -455,11 +454,50 @@ button:disabled {
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.46);
   background: rgba(76, 201, 240, 0.12);
   overflow: hidden;
+  cursor: move;
 }
 
 .preview-crop-selection--draft {
   border-style: dashed;
   background: rgba(76, 201, 240, 0.18);
+}
+
+.preview-crop-resize {
+  position: absolute;
+  z-index: 2;
+  pointer-events: auto;
+}
+
+.preview-crop-resize--left,
+.preview-crop-resize--right {
+  top: 0;
+  bottom: 0;
+  width: 18px;
+  cursor: ew-resize;
+}
+
+.preview-crop-resize--left {
+  left: -9px;
+}
+
+.preview-crop-resize--right {
+  right: -9px;
+}
+
+.preview-crop-resize--top,
+.preview-crop-resize--bottom {
+  left: 0;
+  right: 0;
+  height: 18px;
+  cursor: ns-resize;
+}
+
+.preview-crop-resize--top {
+  top: -9px;
+}
+
+.preview-crop-resize--bottom {
+  bottom: -9px;
 }
 
 .preview-crop-selection__label {

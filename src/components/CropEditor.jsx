@@ -51,7 +51,7 @@ export default function CropEditor({
     <>
       <div
         ref={stageRef}
-        className={`preview-stage${isCropSelecting ? " preview-stage--crop-mode" : ""}`}
+        className={`preview-stage${isCropSelecting || (!isCropPreviewLocked && hasCrop) ? " preview-stage--crop-mode" : ""}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -118,7 +118,7 @@ export default function CropEditor({
             </div>
             {previewBounds && (!isCropPreviewLocked || isCropSelecting) ? (
               <div
-                className={`preview-crop-overlay${isCropSelecting ? " preview-crop-overlay--interactive" : ""}`}
+                className={`preview-crop-overlay${isCropSelecting || (!isCropPreviewLocked && hasCrop) ? " preview-crop-overlay--interactive" : ""}`}
                 style={{
                   left: `${previewBounds.left}px`,
                   top: `${previewBounds.top}px`,
@@ -128,11 +128,19 @@ export default function CropEditor({
               >
                 {hasCrop && !cropDraft && currentCropBoxStyle ? (
                   <div className="preview-crop-selection" style={currentCropBoxStyle}>
+                    <span className="preview-crop-resize preview-crop-resize--left" data-crop-resize="left" />
+                    <span className="preview-crop-resize preview-crop-resize--right" data-crop-resize="right" />
+                    <span className="preview-crop-resize preview-crop-resize--top" data-crop-resize="top" />
+                    <span className="preview-crop-resize preview-crop-resize--bottom" data-crop-resize="bottom" />
                     <span className="preview-crop-selection__label">{t("currentCrop")}</span>
                   </div>
                 ) : null}
                 {cropDraft && draftCropBoxStyle ? (
                   <div className="preview-crop-selection preview-crop-selection--draft" style={draftCropBoxStyle}>
+                    <span className="preview-crop-resize preview-crop-resize--left" data-crop-resize="left" />
+                    <span className="preview-crop-resize preview-crop-resize--right" data-crop-resize="right" />
+                    <span className="preview-crop-resize preview-crop-resize--top" data-crop-resize="top" />
+                    <span className="preview-crop-resize preview-crop-resize--bottom" data-crop-resize="bottom" />
                     <span className="preview-crop-selection__label">{t("cropSelecting")}</span>
                   </div>
                 ) : null}

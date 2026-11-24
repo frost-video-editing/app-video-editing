@@ -31,6 +31,31 @@ export function normalizeCropInput(nextCrop) {
   };
 }
 
+// Move a confirmed crop without changing its width or height.
+export function nudgeCrop(crop, key, step = 0.1) {
+  const left = Number(crop?.left) || 0;
+  const top = Number(crop?.top) || 0;
+  const width = Math.max(1, 100 - left - (Number(crop?.right) || 0));
+  const height = Math.max(1, 100 - top - (Number(crop?.bottom) || 0));
+  let nextLeft = left;
+  let nextTop = top;
+
+  if (key === "ArrowLeft") nextLeft -= step;
+  if (key === "ArrowRight") nextLeft += step;
+  if (key === "ArrowUp") nextTop -= step;
+  if (key === "ArrowDown") nextTop += step;
+
+  nextLeft = clamp(nextLeft, 0, 100 - width);
+  nextTop = clamp(nextTop, 0, 100 - height);
+
+  return normalizeCropInput({
+    left: nextLeft,
+    top: nextTop,
+    right: 100 - nextLeft - width,
+    bottom: 100 - nextTop - height
+  });
+}
+
 // Formats the non-zero crop edges for the export confirmation dialog.
 export function formatCrop(crop) {
   const parts = [];
@@ -51,23 +76,38 @@ export function getCropBoxStyle(crop) {
   };
 }
 
-// Creates the transformed video style used to preview only the kept crop region.
+// Creates a cropped viewport that preserves the kept region's aspect ratio.
+export function getCroppedPreviewViewportStyle(crop, previewBounds) {
+  const keptWidth = Math.max(1, 100 - crop.left - crop.right);
+  const keptHeight = Math.max(1, 100 - crop.top - crop.bottom);
+  const cropWidth = previewBounds.width * keptWidth / 100;
+  const cropHeight = previewBounds.height * keptHeight / 100;
+  const scale = Math.min(previewBounds.width / cropWidth, previewBounds.height / cropHeight);
+  const width = cropWidth * scale;
+  const height = cropHeight * scale;
+
+  return {
+    left: `${previewBounds.left + (previewBounds.width - width) / 2}px`,
+    top: `${previewBounds.top + (previewBounds.height - height) / 2}px`,
+    width: `${width}px`,
+    height: `${height}px`
+  };
+}
+
+// Expands the original frame inside the cropped viewport without revealing adjacent pixels.
 export function getCroppedPreviewVideoStyle(crop) {
   const keptWidth = Math.max(1, 100 - crop.left - crop.right);
   const keptHeight = Math.max(1, 100 - crop.top - crop.bottom);
-  const scale = 100 / Math.max(keptWidth, keptHeight);
-  const offsetX = crop.left + keptWidth / 2 - 50;
-  const offsetY = crop.top + keptHeight / 2 - 50;
 
   return {
     position: "absolute",
-    left: "50%",
-    top: "50%",
-    width: "100%",
-    height: "100%",
-    objectFit: "cover",
-    transformOrigin: "center center",
-    transform: `translate(calc(-50% - ${offsetX}%), calc(-50% - ${offsetY}%)) scale(${scale})`
+    left: `${-crop.left * 100 / keptWidth}%`,
+    top: `${-crop.top * 100 / keptHeight}%`,
+    width: `${10000 / keptWidth}%`,
+    height: `${10000 / keptHeight}%`,
+    maxWidth: "none",
+    maxHeight: "none",
+    objectFit: "fill"
   };
 }
 

@@ -252,7 +252,8 @@
   ,"items": "items",
   "loading": "Loading..."
   ,"cropLocked": "Locked the preview to the crop area.",
-  "previewRestored": "Restored the full preview."
+  "previewRestored": "Restored the full preview. Use the arrow keys to adjust the crop position.",
+  "cropArrowHint": "Use arrow keys to move; hold Shift for larger steps."
   ,"restoreOperationLogsFailed": "Failed to restore operation logs.",
   "restoreOperationLogSettingsFailed": "Failed to restore operation log settings.",
   "persistOperationLogsFailed": "Failed to persist operation logs.",

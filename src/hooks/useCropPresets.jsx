@@ -5,6 +5,7 @@ import {
   createDraftFromCropPercent,
   finalizeCropSelection,
   getPreviewPoint as getCropPreviewPoint,
+  nudgeCrop,
   updateCropDraft
 } from "../lib/crop.js";
 import useLanguage from "./useLanguage.jsx";
@@ -362,6 +363,7 @@ export function useCropSelection({
   previewBounds,
   crop,
   hasCrop,
+  isCropPreviewLocked,
   setCrop,
   setIsCropPreviewLocked,
   messages,
@@ -378,6 +380,26 @@ export function useCropSelection({
     setIsCropSelecting(false);
     setCropInteraction(null);
   }
+
+  useEffect(() => {
+    if (!hasCrop || isCropPreviewLocked || isCropSelecting) return undefined;
+
+    function handleCropNudge(event) {
+      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) {
+        return;
+      }
+
+      event.preventDefault();
+      pushUndoSnapshot();
+      setCrop((current) => nudgeCrop(current, event.key, event.shiftKey ? 1 : 0.1));
+      messages.clearErrorOnly();
+    }
+
+    window.addEventListener("keydown", handleCropNudge);
+    return () => window.removeEventListener("keydown", handleCropNudge);
+  }, [hasCrop, isCropPreviewLocked, isCropSelecting, messages, pushUndoSnapshot, setCrop]);
 
   function getPreviewPoint(clientX, clientY) {
     const stage = stageRef.current;
@@ -404,28 +426,60 @@ export function useCropSelection({
 
   function handlePreviewPointerDown(event) {
     const point = getPreviewPoint(event.clientX, event.clientY);
-    if (!point || !isCropSelecting) return;
+    const canEditExisting = hasCrop && !isCropPreviewLocked;
+    if (!point || (!isCropSelecting && !canEditExisting)) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    if (cropDraft) {
+    const activeDraft = cropDraft || (canEditExisting ? createDraftFromCropPercent(crop, previewBounds) : null);
+    if (activeDraft) {
       const isFullViewportDraft = previewBounds &&
-        cropDraft.startX === 0 && cropDraft.startY === 0 &&
-        cropDraft.endX === previewBounds.width && cropDraft.endY === previewBounds.height;
+        activeDraft.startX === 0 && activeDraft.startY === 0 &&
+        activeDraft.endX === previewBounds.width && activeDraft.endY === previewBounds.height;
       if (isFullViewportDraft && hasCrop) {
         setCropDraft({ startX: point.x, startY: point.y, endX: point.x, endY: point.y });
+        setCropInteraction({ mode: "new", pointerStart: { x: point.x, y: point.y }, restoreUnlocked: canEditExisting });
         return;
       }
-      const left = Math.min(cropDraft.startX, cropDraft.endX);
-      const top = Math.min(cropDraft.startY, cropDraft.endY);
-      const right = Math.max(cropDraft.startX, cropDraft.endX);
-      const bottom = Math.max(cropDraft.startY, cropDraft.endY);
+      const left = Math.min(activeDraft.startX, activeDraft.endX);
+      const top = Math.min(activeDraft.startY, activeDraft.endY);
+      const right = Math.max(activeDraft.startX, activeDraft.endX);
+      const bottom = Math.max(activeDraft.startY, activeDraft.endY);
+      const edgeThreshold = 12;
+      const resizeTarget = event.target instanceof Element
+        ? event.target.closest("[data-crop-resize]")?.dataset.cropResize
+        : null;
+      const resizeEdges = {
+        left: resizeTarget === "left" || Math.abs(point.x - left) <= edgeThreshold,
+        right: resizeTarget === "right" || Math.abs(point.x - right) <= edgeThreshold,
+        top: resizeTarget === "top" || Math.abs(point.y - top) <= edgeThreshold,
+        bottom: resizeTarget === "bottom" || Math.abs(point.y - bottom) <= edgeThreshold
+      };
+      if ((resizeEdges.left || resizeEdges.right || resizeEdges.top || resizeEdges.bottom) &&
+          point.x >= left - edgeThreshold && point.x <= right + edgeThreshold &&
+          point.y >= top - edgeThreshold && point.y <= bottom + edgeThreshold) {
+        setCropDraft(activeDraft);
+        setCropInteraction({
+          mode: "resize",
+          edges: resizeEdges,
+          originDraft: { ...activeDraft },
+          restoreUnlocked: canEditExisting
+        });
+        return;
+      }
       if (point.x >= left && point.x <= right && point.y >= top && point.y <= bottom) {
-        setCropInteraction({ mode: "move", originDraft: { ...cropDraft }, pointerStart: { x: point.x, y: point.y } });
+        setCropDraft(activeDraft);
+        setCropInteraction({
+          mode: "move",
+          originDraft: { ...activeDraft },
+          pointerStart: { x: point.x, y: point.y },
+          restoreUnlocked: canEditExisting
+        });
         return;
       }
     }
+    if (canEditExisting) return;
     setCropDraft({ startX: point.x, startY: point.y, endX: point.x, endY: point.y });
-    setCropInteraction({ mode: "new", pointerStart: { x: point.x, y: point.y } });
+    setCropInteraction({ mode: "new", pointerStart: { x: point.x, y: point.y }, restoreUnlocked: false });
   }
 
   function handlePreviewPointerMove(event) {
@@ -433,14 +487,41 @@ export function useCropSelection({
     const point = getPreviewPoint(event.clientX, event.clientY);
     if (!point) return;
     if (cropInteraction?.mode === "move") {
-      const dx = point.x - cropInteraction.pointerStart.x;
-      const dy = point.y - cropInteraction.pointerStart.y;
       const origin = cropInteraction.originDraft;
+      const left = Math.min(origin.startX, origin.endX);
+      const top = Math.min(origin.startY, origin.endY);
+      const right = Math.max(origin.startX, origin.endX);
+      const bottom = Math.max(origin.startY, origin.endY);
+      const dx = clamp(
+        point.x - cropInteraction.pointerStart.x,
+        -left,
+        previewBounds.width - right
+      );
+      const dy = clamp(
+        point.y - cropInteraction.pointerStart.y,
+        -top,
+        previewBounds.height - bottom
+      );
       setCropDraft({
-        startX: clamp(origin.startX + dx, 0, previewBounds.width),
-        startY: clamp(origin.startY + dy, 0, previewBounds.height),
-        endX: clamp(origin.endX + dx, 0, previewBounds.width),
-        endY: clamp(origin.endY + dy, 0, previewBounds.height)
+        startX: origin.startX + dx,
+        startY: origin.startY + dy,
+        endX: origin.endX + dx,
+        endY: origin.endY + dy
+      });
+      return;
+    }
+    if (cropInteraction?.mode === "resize") {
+      const origin = cropInteraction.originDraft;
+      const left = Math.min(origin.startX, origin.endX);
+      const top = Math.min(origin.startY, origin.endY);
+      const right = Math.max(origin.startX, origin.endX);
+      const bottom = Math.max(origin.startY, origin.endY);
+      const minSize = 12;
+      setCropDraft({
+        startX: cropInteraction.edges.left ? clamp(point.x, 0, right - minSize) : left,
+        startY: cropInteraction.edges.top ? clamp(point.y, 0, bottom - minSize) : top,
+        endX: cropInteraction.edges.right ? clamp(point.x, left + minSize, previewBounds.width) : right,
+        endY: cropInteraction.edges.bottom ? clamp(point.y, top + minSize, previewBounds.height) : bottom
       });
       return;
     }
@@ -450,7 +531,7 @@ export function useCropSelection({
   function handlePreviewPointerUp(event) {
     if (!cropDraft || !previewBounds) return;
     event.currentTarget.releasePointerCapture?.(event.pointerId);
-    const nextCrop = finalizeCropSelection(cropDraft, previewBounds, cropInteraction?.mode !== "new" && hasCrop ? crop : null);
+    const nextCrop = finalizeCropSelection(cropDraft, previewBounds, null);
     if (!nextCrop) {
       messages.setStatusMessage(t("cropSelectAgain"));
       setCropDraft(null);
@@ -461,7 +542,7 @@ export function useCropSelection({
     setCrop(nextCrop);
     setCropDraft(null);
     setIsCropSelecting(false);
-    setIsCropPreviewLocked(true);
+    setIsCropPreviewLocked(!cropInteraction?.restoreUnlocked);
     setCropInteraction(null);
     messages.clearErrorOnly();
     messages.setStatusMessage(t("cropUpdated"));

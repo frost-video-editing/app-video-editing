@@ -68,6 +68,9 @@ export default function ButtonContent({
           <span className="button-content"><span className="button-icon" aria-hidden="true">□</span><span>{t("clear")}</span></span>
         </button>
       </div>
+      {hasCrop && !isCropPreviewLocked && !isCropSelecting ? (
+        <p className="preview-crop-hint">{t("cropArrowHint")}</p>
+      ) : null}
     </div>
   );
 }

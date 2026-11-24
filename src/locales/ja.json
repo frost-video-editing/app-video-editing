@@ -250,7 +250,8 @@
   ,"items": "件",
   "loading": "読み込み中..."
   ,"cropLocked": "crop 範囲だけをプレビューに固定しました。",
-  "previewRestored": "プレビュー全体の表示に戻しました。"
+  "previewRestored": "プレビュー全体の表示に戻しました。矢印キーでクロップ位置を調整できます。",
+  "cropArrowHint": "矢印キーで移動、Shift + 矢印キーで大きく移動できます。"
   ,"restoreOperationLogsFailed": "操作ログの復元に失敗しました。",
   "restoreOperationLogSettingsFailed": "操作ログ設定の復元に失敗しました。",
   "persistOperationLogsFailed": "操作ログの保存に失敗しました。",

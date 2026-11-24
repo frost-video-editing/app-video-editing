@@ -42,6 +42,7 @@ import {
   formatCrop,
   getCropBoxStyle,
   getCroppedPreviewVideoStyle,
+  getCroppedPreviewViewportStyle,
   getDraftCropBoxStyle,
   getPreviewViewportStyle
 } from "./lib/crop.js";
@@ -276,6 +277,7 @@ export default function VideoEditorApp() {
     previewBounds,
     crop,
     hasCrop,
+    isCropPreviewLocked,
     setCrop,
     setIsCropPreviewLocked,
     messages,
@@ -560,8 +562,8 @@ export default function VideoEditorApp() {
       return undefined;
     }
 
-    return getPreviewViewportStyle(previewBounds);
-  }, [hasCrop, isCropPreviewLocked, previewBounds]);
+    return getCroppedPreviewViewportStyle(crop, previewBounds);
+  }, [crop, hasCrop, isCropPreviewLocked, previewBounds]);
 
   const draftCropBoxStyle = useMemo(() => {
     return getDraftCropBoxStyle(cropDraft, previewBounds);
